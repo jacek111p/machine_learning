@@ -1,0 +1,37 @@
+name: Kontrola
+on:
+  push:
+    branches: [main, "codex/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kontrola-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kontrola:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Sprawdzenie struktury notatników bez wykonywania komórek
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          for path in Path(".").rglob("*.ipynb"):
+              doc = json.loads(path.read_text(encoding="utf-8-sig"))
+              if not isinstance(doc.get("nbformat"), int) or not isinstance(doc.get("cells"), list):
+                  raise ValueError(f"Niepoprawna struktura notatnika {path}")
+              for cell in doc["cells"]:
+                  if cell.get("cell_type") not in {"code", "markdown", "raw"} or not isinstance(cell.get("source"), (str, list)):
+                      raise ValueError(f"Niepoprawna komórka w {path}")
+              print(path)
+          PY
